@@ -1,0 +1,36 @@
+{
+  "name": "@zhoupb/seedance-mcp",
+  "version": "0.1.0",
+  "description": "Minimal local MCP server for ByteDance Volcengine Ark Seedance video generation API",
+  "type": "module",
+  "license": "MIT",
+  "bin": {
+    "seedance-mcp": "./dist/index.js"
+  },
+  "files": [
+    "dist",
+    "README.md"
+  ],
+  "engines": {
+    "node": ">=18"
+  },
+  "publishConfig": {
+    "access": "public"
+  },
+  "scripts": {
+    "build": "bun build ./src/index.ts --outdir ./dist --target node --format esm --packages external",
+    "dev": "bun run ./src/index.ts",
+    "typecheck": "tsc --noEmit",
+    "test": "bun test",
+    "prepublishOnly": "bun run typecheck && bun test && bun run build"
+  },
+  "dependencies": {
+    "@modelcontextprotocol/sdk": "^1.32.2",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@types/bun": "latest",
+    "@types/node": "^26.6.11",
+    "typescript": "^7.0.2"
+  }
+}
