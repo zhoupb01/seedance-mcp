@@ -6,10 +6,10 @@
   "license": "MIT",
   "repository": {
     "type": "git",
-    "url": "https://github.com/zhoupb01/seedance-mcp.git"
+    "url": "git+https://github.com/zhoupb01/seedance-mcp.git"
   },
   "bin": {
-    "seedance-mcp": "./dist/index.js"
+    "seedance-mcp": "dist/index.js"
   },
   "files": [
     "dist",
