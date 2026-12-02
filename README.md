@@ -26,7 +26,7 @@
 | --- | --- | --- | --- |
 | `ARK_API_KEY` | 是 | - | 火山方舟 API Key（建议团队成员一人一把独立子 Key） |
 | `ARK_BASE_URL` | 否 | `https://ark.cn-beijing.volces.com` | 火山方舟接口地址 |
-| `SEEDANCE_MODEL` | 否 | `doubao-seedance-2-0-260128` | 默认 Seedance 模型 ID |
+| `SEEDANCE_MODEL` | 否 | `doubao-seedance-2-0-260128` | 默认 Seedance 模型 ID（如 `doubao-seedance-2-5-260628`） |
 | `SEEDANCE_WATERMARK` | 否 | `false` | 默认是否加水印（`true`/`false`） |
 | `SEEDANCE_DOWNLOAD_DIR` | 否 | `~/Downloads` | 默认视频下载目录 |
 

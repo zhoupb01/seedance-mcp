@@ -2,19 +2,24 @@ import type { SeedanceConfig } from "./config.js"
 import { resolveImageInput } from "./media.js"
 
 export type CreateVideoTaskInput = {
-    prompt: string
+    prompt?: string
     model?: string
     firstFrame?: string
     lastFrame?: string
     referenceImages?: string[]
     referenceVideos?: string[]
     referenceAudios?: string[]
+    draftTaskId?: string
     ratio?: string
     resolution?: string
     duration?: number
     generateAudio?: boolean
     watermark?: boolean
     returnLastFrame?: boolean
+    webSearch?: boolean
+    serviceTier?: "default" | "flex"
+    executionExpiresAfter?: number
+    draft?: boolean
     seed?: number
     cameraFixed?: boolean
 }
@@ -24,6 +29,7 @@ export type ListVideoTasksInput = {
     pageSize?: number
     status?: string
     model?: string
+    taskIds?: string[]
 }
 
 type ArkContentPart =
@@ -31,6 +37,7 @@ type ArkContentPart =
     | { type: "image_url"; image_url: { url: string }; role: "first_frame" | "last_frame" | "reference_image" }
     | { type: "video_url"; video_url: { url: string }; role: "reference_video" }
     | { type: "audio_url"; audio_url: { url: string }; role: "reference_audio" }
+    | { type: "draft_task"; draft_task: { id: string } }
 
 export type ArkCreateTaskPayload = {
     model: string
@@ -41,6 +48,10 @@ export type ArkCreateTaskPayload = {
     duration?: number
     watermark?: boolean
     return_last_frame?: boolean
+    tools?: Array<{ type: "web_search" }>
+    service_tier?: "default" | "flex"
+    execution_expires_after?: number
+    draft?: boolean
     seed?: number
     camera_fixed?: boolean
 }
@@ -57,6 +68,9 @@ export type VideoTaskResult = {
     duration?: number
     framesPerSecond?: number
     seed?: number
+    serviceTier?: string
+    executionExpiresAfter?: number
+    draft?: boolean
     usage?: Record<string, unknown>
     error?: { code?: string; message?: string }
     createdAt?: number
@@ -84,8 +98,14 @@ export async function buildArkCreatePayload(
         throw new Error("lastFrame requires firstFrame")
     }
 
-    const content: ArkContentPart[] = [{ type: "text", text: input.prompt }]
+    const content: ArkContentPart[] = []
 
+    if (input.prompt?.trim()) {
+        content.push({ type: "text", text: input.prompt })
+    }
+    if (input.draftTaskId?.trim()) {
+        content.push({ type: "draft_task", draft_task: { id: input.draftTaskId.trim() } })
+    }
     if (input.firstFrame) {
         content.push({
             type: "image_url",
@@ -122,6 +142,10 @@ export async function buildArkCreatePayload(
         })
     }
 
+    if (content.length === 0) {
+        throw new Error("At least one input is required (prompt, firstFrame, reference media, or draftTaskId)")
+    }
+
     const payload: ArkCreateTaskPayload = {
         model: input.model?.trim() || config.defaultModel,
         content,
@@ -133,6 +157,10 @@ export async function buildArkCreatePayload(
     if (input.resolution !== undefined) payload.resolution = input.resolution
     if (input.duration !== undefined) payload.duration = input.duration
     if (input.returnLastFrame !== undefined) payload.return_last_frame = input.returnLastFrame
+    if (input.webSearch) payload.tools = [{ type: "web_search" }]
+    if (input.serviceTier !== undefined) payload.service_tier = input.serviceTier
+    if (input.executionExpiresAfter !== undefined) payload.execution_expires_after = input.executionExpiresAfter
+    if (input.draft !== undefined) payload.draft = input.draft
     if (input.seed !== undefined) payload.seed = input.seed
     if (input.cameraFixed !== undefined) payload.camera_fixed = input.cameraFixed
 
@@ -191,6 +219,9 @@ export function parseVideoTask(raw: unknown): VideoTaskResult {
     const duration = pickNumber(data, "duration")
     const framesPerSecond = pickNumber(data, "framespersecond")
     const seed = pickNumber(data, "seed")
+    const serviceTier = pickString(data, ["service_tier"])
+    const executionExpiresAfter = pickNumber(data, "execution_expires_after")
+    const draft = typeof data.draft === "boolean" ? data.draft : undefined
     const usage = asRecord(data.usage)
     const createdAt = pickNumber(data, "created_at")
     const updatedAt = pickNumber(data, "updated_at")
@@ -204,6 +235,9 @@ export function parseVideoTask(raw: unknown): VideoTaskResult {
     if (duration !== undefined) task.duration = duration
     if (framesPerSecond !== undefined) task.framesPerSecond = framesPerSecond
     if (seed !== undefined) task.seed = seed
+    if (serviceTier) task.serviceTier = serviceTier
+    if (executionExpiresAfter !== undefined) task.executionExpiresAfter = executionExpiresAfter
+    if (draft !== undefined) task.draft = draft
     if (usage) task.usage = usage
     if (errorCode || errorMessage) task.error = { ...(errorCode ? { code: errorCode } : {}), ...(errorMessage ? { message: errorMessage } : {}) }
     if (createdAt !== undefined) task.createdAt = createdAt
@@ -271,6 +305,9 @@ export class ArkSeedanceClient {
         if (input.pageSize !== undefined) params.set("page_size", String(input.pageSize))
         if (input.status) params.set("filter.status", input.status)
         if (input.model) params.set("filter.model", input.model)
+        for (const id of input.taskIds ?? []) {
+            if (id.trim()) params.append("filter.task_ids", id.trim())
+        }
         const query = params.toString()
         const body = await this.request(query ? `?${query}` : "", { method: "GET" })
         const data = asRecord(body) ?? {}

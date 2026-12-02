@@ -41,11 +41,14 @@ export function createSeedanceServer(
             description:
                 "Submit an asynchronous video generation task to Volcengine Ark Seedance. Image inputs accept public http(s) URLs, asset:// URIs, data:image/ URIs, or local file paths (automatically Base64-encoded).",
             inputSchema: {
-                prompt: z.string().min(1).describe("Text prompt for video generation."),
+                prompt: z
+                    .string()
+                    .optional()
+                    .describe("Text prompt for video generation (optional for image-to-video or draftTaskId)."),
                 model: z
                     .string()
                     .optional()
-                    .describe(`Model ID or endpoint ID. Defaults to ${config.defaultModel}.`),
+                    .describe(`Model ID or endpoint ID (e.g. doubao-seedance-2-5-260628). Defaults to ${config.defaultModel}.`),
                 firstFrame: z
                     .string()
                     .optional()
@@ -66,6 +69,10 @@ export function createSeedanceServer(
                     .array(z.string().min(1))
                     .optional()
                     .describe("Reference audios (public URL or asset:// URI)."),
+                draftTaskId: z
+                    .string()
+                    .optional()
+                    .describe("Draft task ID to upgrade a preview draft into a final video."),
                 ratio: z
                     .string()
                     .optional()
@@ -78,10 +85,28 @@ export function createSeedanceServer(
                     .number()
                     .int()
                     .optional()
-                    .describe("Video duration in seconds (e.g. 4-12, or -1 for model auto duration)."),
+                    .describe("Video duration in seconds (e.g. 4-30 depending on model, or -1 for auto duration)."),
                 generateAudio: z.boolean().optional().describe("Whether to generate audio along with the video."),
                 watermark: z.boolean().optional().describe("Whether to include a watermark."),
                 returnLastFrame: z.boolean().optional().describe("Whether to return the last frame image URL."),
+                webSearch: z
+                    .boolean()
+                    .optional()
+                    .describe("Enable Volcengine web_search tool for real-time factual grounding (Seedance 2.0/2.5)."),
+                serviceTier: z
+                    .enum(["default", "flex"])
+                    .optional()
+                    .describe('Service tier: "default" (online) or "flex" (offline batch, ~50% cost).'),
+                executionExpiresAfter: z
+                    .number()
+                    .int()
+                    .positive()
+                    .optional()
+                    .describe("Task expiration timeout in seconds."),
+                draft: z
+                    .boolean()
+                    .optional()
+                    .describe("Generate a fast low-cost preview draft (supported on draft-capable models)."),
                 seed: z.number().int().optional().describe("Random seed for reproducibility."),
                 cameraFixed: z.boolean().optional().describe("Whether to fix camera position."),
             },
@@ -133,12 +158,13 @@ export function createSeedanceServer(
             description: "List recent Seedance video generation tasks from Volcengine Ark with optional filters.",
             inputSchema: {
                 pageNum: z.number().int().min(1).optional().describe("1-based page number."),
-                pageSize: z.number().int().min(1).max(100).optional().describe("Items per page (1-100)."),
+                pageSize: z.number().int().min(1).max(500).optional().describe("Items per page (1-500)."),
                 status: z
                     .enum(["queued", "running", "succeeded", "failed", "cancelled", "expired"])
                     .optional()
                     .describe("Filter tasks by status."),
                 model: z.string().optional().describe("Filter tasks by model ID."),
+                taskIds: z.array(z.string().min(1)).optional().describe("Filter by specific task IDs."),
             },
             annotations: {
                 readOnlyHint: true,

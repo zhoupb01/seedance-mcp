@@ -77,6 +77,34 @@ describe("buildArkCreatePayload", () => {
             ),
         ).rejects.toThrow("lastFrame requires firstFrame")
     })
+
+    test("supports optional prompt with firstFrame and Seedance 2.5 parameters", async () => {
+        const payload = await buildArkCreatePayload(
+            {
+                model: "doubao-seedance-2-5-260628",
+                firstFrame: "https://example.com/start.png",
+                webSearch: true,
+                serviceTier: "flex",
+                executionExpiresAfter: 3600,
+                draft: true,
+            },
+            baseConfig,
+        )
+
+        expect(payload).toEqual({
+            model: "doubao-seedance-2-5-260628",
+            content: [{ type: "image_url", image_url: { url: "https://example.com/start.png" }, role: "first_frame" }],
+            watermark: false,
+            tools: [{ type: "web_search" }],
+            service_tier: "flex",
+            execution_expires_after: 3600,
+            draft: true,
+        })
+    })
+
+    test("rejects empty task with neither prompt nor media", async () => {
+        await expect(buildArkCreatePayload({}, baseConfig)).rejects.toThrow("At least one input is required")
+    })
 })
 
 describe("parseVideoTask", () => {
@@ -117,11 +145,16 @@ describe("ArkSeedanceClient", () => {
         }) as unknown as typeof fetch
 
         const client = new ArkSeedanceClient(baseConfig, mockFetch)
-        const list = await client.listTasks({ pageNum: 1, pageSize: 10, status: "running" })
+        const list = await client.listTasks({
+            pageNum: 1,
+            pageSize: 10,
+            status: "running",
+            taskIds: ["cgt-1", "cgt-2"],
+        })
 
         expect(capturedAuth).toBe("Bearer test-key")
         expect(capturedUrl).toBe(
-            "https://ark.cn-beijing.volces.com/api/v3/contents/generations/tasks?page_num=1&page_size=10&filter.status=running",
+            "https://ark.cn-beijing.volces.com/api/v3/contents/generations/tasks?page_num=1&page_size=10&filter.status=running&filter.task_ids=cgt-1&filter.task_ids=cgt-2",
         )
         expect(list.total).toBe(1)
         expect(list.items[0]?.id).toBe("cgt-1")
