@@ -1,4 +1,4 @@
-# @zhoupb/seedance-mcp
+# @zhoupb01/seedance-mcp
 
 极简本地 MCP Server，用于在 ChatGPT 桌面端（或任何支持 stdio MCP 的客户端）直接调用火山方舟（Volcengine Ark）Seedance 视频生成接口。
 
@@ -35,7 +35,7 @@
 确保电脑已安装 Node.js (>= 18)，在 ChatGPT 桌面端 **Settings → MCP servers → Add server**（选 `STDIO`）：
 
 - **Command**: `npx`
-- **Args**: `-y @zhoupb/seedance-mcp`
+- **Args**: `-y @zhoupb01/seedance-mcp`
 - **Env**:
   - `ARK_API_KEY=你的火山方舟子Key`
 
@@ -44,7 +44,7 @@
 ```toml
 [mcp_servers.seedance]
 command = "npx"
-args = ["-y", "@zhoupb/seedance-mcp"]
+args = ["-y", "@zhoupb01/seedance-mcp"]
 
 [mcp_servers.seedance.env]
 ARK_API_KEY = "你的火山方舟子Key"

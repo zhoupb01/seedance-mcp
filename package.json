@@ -1,5 +1,5 @@
 {
-  "name": "@zhoupb/seedance-mcp",
+  "name": "@zhoupb01/seedance-mcp",
   "version": "0.1.0",
   "description": "Minimal local MCP server for ByteDance Volcengine Ark Seedance video generation API",
   "type": "module",
