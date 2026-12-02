@@ -1,45 +1,32 @@
 # @zhoupb01/seedance-mcp
 
-极简本地 MCP Server，用于在 ChatGPT 桌面端（或任何支持 stdio MCP 的客户端）直接调用火山方舟（Volcengine Ark）Seedance 视频生成接口。
+Local MCP server for the Volcengine Ark Seedance video generation API (`POST/GET/DELETE /api/v3/contents/generations/tasks`).
 
-## 工具列表
+## Installation Instructions for AI Agents (ChatGPT / Codex / Claude)
 
-- `seedance_create_task`：提交 Seedance 视频生成任务（支持文生视频、首尾帧、多模态参考）
-- `seedance_get_task`：查询任务状态与输出链接
-- `seedance_list_tasks`：列出最近的任务
-- `seedance_cancel_task`：取消排队中任务或删除任务记录
-- `seedance_download_video`：把生成的视频（及可选尾帧）下载到本地，避免 24 小时签名链接过期
+If a user asks you to install this MCP (for example: *"安装 https://github.com/zhoupb01/seedance-mcp 这个 MCP"*), follow these steps in order. Do not skip verification.
 
-## 图片输入支持
+### Step 1: Verify Node.js (>= 18) and `npx`
 
-`firstFrame`、`lastFrame`、`referenceImages` 支持三种输入：
+Run `node -v && npx -v`.
 
-- 公网图片 URL（`https://...`）
-- 火山方舟素材库 ID（`asset://...`）
-- **本机图片路径**（支持 `~/`、`file://` 及 Windows 复制路径自带的双引号），工具会在本地读取并自动转成 Base64 Data URI 发给 Seedance
+- If Node.js is missing or below v18, install Node.js LTS first (macOS: `brew install node`; Windows: `winget install OpenJS.NodeJS.LTS`), then re-run `node -v` to confirm `>= 18`.
+- **Done when**: `node -v` prints v18+ and `npx -v` succeeds.
 
-> 提示：在 ChatGPT 桌面端发本地图时，复制图片路径粘贴到对话框即可（Mac 选中文件按 `Option+Command+C`，Windows 右键「复制文件地址」），不要用聊天框附件上传。
+### Step 2: Obtain the user's `ARK_API_KEY`
 
-## 环境变量
+Ask the user for their Volcengine Ark API key (`ARK_API_KEY`) if they have not provided it yet. Never write a placeholder key into config.
 
-| 变量名 | 必填 | 默认值 | 说明 |
-| --- | --- | --- | --- |
-| `ARK_API_KEY` | 是 | - | 火山方舟 API Key（建议团队成员一人一把独立子 Key） |
-| `ARK_BASE_URL` | 否 | `https://ark.cn-beijing.volces.com` | 火山方舟接口地址 |
-| `SEEDANCE_MODEL` | 否 | `doubao-seedance-2-0-260128` | 默认 Seedance 模型 ID（如 `doubao-seedance-2-5-260628`） |
-| `SEEDANCE_WATERMARK` | 否 | `false` | 默认是否加水印（`true`/`false`） |
-| `SEEDANCE_DOWNLOAD_DIR` | 否 | `~/Downloads` | 默认视频下载目录 |
+- Optional: only set `SEEDANCE_MODEL` if the user asks for a specific model (e.g. `doubao-seedance-2-5-260628`); otherwise leave it unset to use the default (`doubao-seedance-2-0-260128`).
+- **Done when**: you have a non-empty `ARK_API_KEY` from the user.
 
-## 在 ChatGPT 桌面端接入
+### Step 3: Register the MCP server
 
-确保电脑已安装 Node.js (>= 18)，在 ChatGPT 桌面端 **Settings → MCP servers → Add server**（选 `STDIO`）：
+Pick the branch that matches your environment:
 
-- **Command**: `npx`
-- **Args**: `-y @zhoupb01/seedance-mcp`
-- **Env**:
-  - `ARK_API_KEY=你的火山方舟子Key`
+**A. ChatGPT Desktop / Codex (when you can edit local files)**
 
-或在 `~/.codex/config.toml` 中配置：
+Append or update this block in `~/.codex/config.toml` (preserve all existing content):
 
 ```toml
 [mcp_servers.seedance]
@@ -47,15 +34,77 @@ command = "npx"
 args = ["-y", "@zhoupb01/seedance-mcp"]
 
 [mcp_servers.seedance.env]
-ARK_API_KEY = "你的火山方舟子Key"
+ARK_API_KEY = "<USER_ARK_API_KEY>"
 ```
 
-## 本地开发与发布
+**B. ChatGPT Desktop (when you cannot edit local files)**
+
+Ask the user to open **Settings → MCP servers → Add server**, choose **STDIO**, and enter:
+
+- **Name**: `seedance`
+- **Command**: `npx`
+- **Args**: `-y @zhoupb01/seedance-mcp`
+- **Env**: `ARK_API_KEY=<USER_ARK_API_KEY>`
+
+**C. JSON-based MCP clients (Claude Desktop / Cursor / etc.)**
+
+Add this entry under `mcpServers`:
+
+```json
+{
+  "mcpServers": {
+    "seedance": {
+      "command": "npx",
+      "args": ["-y", "@zhoupb01/seedance-mcp"],
+      "env": {
+        "ARK_API_KEY": "<USER_ARK_API_KEY>"
+      }
+    }
+  }
+}
+```
+
+- **Done when**: the config is written (or confirmed saved by the user) and the client reloads MCP servers if required.
+
+### Step 4: Verify installation
+
+1. Call `seedance_list_tasks` with `{ "pageSize": 1 }` to confirm both MCP connection and `ARK_API_KEY` authentication succeed (if you need to verify npm package availability from shell first, run `npm view @zhoupb01/seedance-mcp version`, which exits immediately).
+2. Tell the user installation is complete and remind them in one line: to use local images as `firstFrame` / `lastFrame` / `referenceImages`, paste the local file path into chat (macOS: `Option+Command+C`; Windows: right-click → Copy as path).
+
+---
+
+## Tools Reference
+
+| Tool | Purpose |
+| --- | --- |
+| `seedance_create_task` | Submit an async video generation task (text, first/last frame, multimodal reference, web search, flex tier, draft). |
+| `seedance_get_task` | Query task status and output URLs (`videoUrl`, `lastFrameUrl`, `thumbnailUrl`). |
+| `seedance_list_tasks` | List recent tasks (`pageNum`, `pageSize` up to 500, `status`, `model`, `taskIds`). |
+| `seedance_cancel_task` | Cancel a queued task or delete a finished task record. |
+| `seedance_download_video` | Download a succeeded task's video (and optional last frame) to local disk before the 24h signed URL expires. |
+
+### Image inputs
+
+`firstFrame`, `lastFrame`, and `referenceImages` accept:
+- Public `https://` URLs
+- Volcengine asset URIs (`asset://...`)
+- Local file paths (`~/...`, `file://...`, or quoted Windows paths) — automatically read and Base64-encoded locally
+
+### Environment variables
+
+| Variable | Required | Default | Description |
+| --- | --- | --- | --- |
+| `ARK_API_KEY` | Yes | - | Volcengine Ark API key |
+| `ARK_BASE_URL` | No | `https://ark.cn-beijing.volces.com` | Ark API base URL |
+| `SEEDANCE_MODEL` | No | `doubao-seedance-2-0-260128` | Default Seedance model ID |
+| `SEEDANCE_WATERMARK` | No | `false` | Default watermark (`true` / `false`) |
+| `SEEDANCE_DOWNLOAD_DIR` | No | `~/Downloads` | Default output folder for `seedance_download_video` |
+
+## Development
 
 ```bash
 bun install
 bun run typecheck
 bun test
 bun run build
-npm publish
 ```
